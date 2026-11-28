@@ -8,6 +8,7 @@ Piano con canciones para niños, sacado del cancionero de un piano de juguete. W
 - Toca la tecla que toca y la nota del pentagrama salta como una palomita; la canción avanza sola a la siguiente. Con la oreja suena la canción entera para escucharla primero, y con las flechas se vuelve a empezar.
 - Canciones en español, inglés y neerlandés. Se elige tocando el título de arriba, y la última que tocaste se queda guardada en el dispositivo.
 - El sonido se genera en el propio navegador con Web Audio, sin archivos de audio. Si no suena, quita el modo silencio del iPad.
+- En el iPhone se ajusta a la altura de la pantalla y, si lo tienes en vertical, pide girarlo.
 - Instalada en la pantalla de inicio (Compartir, Añadir a pantalla de inicio) se abre a pantalla completa y funciona sin conexión.
 
 ## Archivos

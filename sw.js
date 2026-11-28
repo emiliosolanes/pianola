@@ -1,5 +1,5 @@
 // Pianola: everything is local, so the whole app is cached and works offline.
-const CACHE = 'pianola-v1';
+const CACHE = 'pianola-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'img/icon-180.png', 'img/icon-192.png', 'img/icon-512.png', 'fonts/baloo2-latin.woff2', 'fonts/baloo2-latin-ext.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

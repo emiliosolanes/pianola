@@ -118,9 +118,32 @@ button:focus-visible{outline:4px solid var(--accent);outline-offset:3px}
 canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:30}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:600px){.round{width:52px;height:52px;font-size:24px}.songbtn{min-height:52px}.songbtn .em{font-size:30px;width:40px}.prog{display:none}}
+/* phones: use the real visible height, squeeze everything when the screen is short, ask to turn it when upright */
+html,body{height:100dvh}
+@media (max-height:520px){
+  #app{grid-template-rows:auto minmax(64px,1fr) 22px minmax(0,46%);padding-block:6px 8px;gap:4px}
+  .bar{gap:8px}
+  .round{width:44px;height:44px;font-size:22px}
+  .songbtn{min-height:44px;padding:2px 12px 2px 4px;border-radius:16px;gap:6px}
+  .songbtn .em{font-size:26px;width:36px}.songbtn .t{font-size:18px}.songbtn .chev{font-size:20px}
+  .prog{font-size:15px}
+  .strip{border-radius:16px}
+  .arrow span{font-size:26px}
+  .kbd{padding:6px;border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+  .w{border-radius:0 0 9px 9px}.w .lab{min-height:24px;font-size:15px}
+  .b{padding-bottom:5px;border-radius:0 0 7px 7px}.b .lab{width:min(80%,22px);font-size:11px}
+}
+#rotate{display:none;position:fixed;inset:0;z-index:40;background:linear-gradient(180deg,var(--bg),var(--bg2));
+  flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px}
+#rotate .ph{font-size:110px;line-height:1;animation:turn 2.4s ease-in-out infinite}
+#rotate p{margin:0;font-size:28px;font-weight:800}
+@keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (orientation:portrait) and (max-width:600px){#rotate{display:flex}}
 </style>
 </head>
 <body>
+
+<div id="rotate" aria-live="polite"><div class="ph">📱</div><p>Gira el teléfono</p></div>
 
 <div id="app">
   <div class="bar">
