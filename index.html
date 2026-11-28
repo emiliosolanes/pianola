@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pianola">
+<meta name="theme-color" content="#dff1fb">
+<meta name="description" content="Piano de juguete con canciones para tocar con números y colores">
+<title>Pianola</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="preload" href="fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Baloo 2";font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/baloo2-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Baloo 2";font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/baloo2-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+<style>
+/* Layout: one-screen toy. Song strip (staff with numbered colored notes) on top, big 14-key keyboard below, like the toy book. */
+:root{
+  --bg:#dff1fb; --bg2:#bfe3f6; --ink:#24304a; --muted:#5f6f8c;
+  --panel:#ffffff; --staff:#7b8aa8; --body:#f7f4ee; --keyedge:#c9cfdb;
+  --accent:#ffb703; --glow:rgba(255,183,3,.55);
+  --display:"Baloo 2", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141c33; --bg2:#1e2a4a; --ink:#eef2ff; --muted:#a8b3d6;
+  --panel:#1f2a47; --staff:#8b98bf; --body:#2a3556; --keyedge:#59658a;
+  --accent:#ffc94a; --glow:rgba(255,201,74,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141c33; --bg2:#1e2a4a; --ink:#eef2ff; --muted:#a8b3d6;
+  --panel:#1f2a47; --staff:#8b98bf; --body:#2a3556; --keyedge:#59658a;
+  --accent:#ffc94a; --glow:rgba(255,201,74,.5); color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:linear-gradient(180deg,var(--bg),var(--bg2));color:var(--ink);font-family:var(--display);
+  overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(120px,1fr) 46px minmax(190px,46%);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 12px;box-sizing:border-box;gap:6px}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:4px solid var(--accent);outline-offset:3px}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:12px}
+.songbtn{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:22px;padding:6px 18px 6px 8px;
+  box-shadow:0 3px 0 rgba(0,0,0,.08);text-align:left;min-height:64px}
+.songbtn .em{font-size:40px;line-height:1;width:52px;text-align:center}
+.songbtn .t{font-size:clamp(18px,2.6vw,28px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.songbtn .chev{margin-left:auto;font-size:26px;color:var(--muted)}
+.round{width:64px;height:64px;border-radius:50%;background:var(--panel);font-size:30px;box-shadow:0 3px 0 rgba(0,0,0,.08);flex:none;display:grid;place-items:center}
+.round.on{background:var(--accent);color:#24304a}
+.prog{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+
+/* song strip */
+.strip{position:relative;background:var(--panel);border-radius:26px;overflow:hidden;box-shadow:inset 0 0 0 3px rgba(0,0,0,.04)}
+.strip svg{position:absolute;left:0;top:0;height:100%;transition:transform .45s cubic-bezier(.3,.8,.3,1)}
+.strip .free{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(40px,7vw,70px)}
+.staffline{stroke:var(--staff);stroke-width:1.6}
+.lyric{fill:var(--ink);font-size:21px;font-weight:700;text-anchor:middle;font-family:var(--display)}
+.n{transition:opacity .3s}
+.n .head{transition:transform .22s ease-out,opacity .22s;transform-box:fill-box;transform-origin:center}
+.n.done .head{transform:scale(1.9);opacity:0}
+.n.done .lyric{opacity:.35}
+.n .corn{transform-box:fill-box;transform-origin:center;transform:scale(0);opacity:0;transition:transform .35s cubic-bezier(.3,1.8,.5,1) .12s,opacity .1s .12s}
+.n.done .corn{transform:scale(1);opacity:1}
+.n.done .halo{opacity:0}
+.n .num{fill:#fff;font-size:17px;font-weight:800;text-anchor:middle;dominant-baseline:central;font-family:var(--display)}
+.n .halo{fill:var(--glow);opacity:0}
+.n.cur .halo{opacity:1;animation:pulse 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.n.cur .head{animation:bob 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.n.cur .lyric{fill:var(--ink);font-size:25px;font-weight:800}
+@keyframes pulse{50%{transform:scale(1.25);opacity:.6}}
+@keyframes bob{50%{transform:scale(1.15)}}
+
+/* hint lane */
+.hint{position:relative}
+.arrow{position:absolute;bottom:0;width:0;transition:left .3s cubic-bezier(.3,.8,.3,1)}
+.arrow span{position:absolute;left:0;bottom:0;transform:translateX(-50%);font-size:38px;line-height:1;animation:hop .8s ease-in-out infinite;color:var(--c,#e63946);filter:drop-shadow(0 2px 0 rgba(0,0,0,.15))}
+@keyframes hop{50%{transform:translate(-50%,-8px)}}
+
+/* keyboard */
+.kbd{position:relative;background:var(--body);border-radius:22px;padding:10px;box-shadow:0 6px 0 rgba(0,0,0,.12);touch-action:none}
+.keys{position:relative;height:100%;display:flex;gap:0}
+.w{flex:1;position:relative;background:#fff;border:2px solid var(--keyedge);border-left-width:1px;border-right-width:1px;border-radius:0 0 12px 12px;
+  display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;transition:background .12s,transform .08s}
+.w .lab{height:22%;min-height:34px;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:clamp(17px,2.4vw,28px)}
+.w.down{background:#e9edf5;transform:translateY(3px)}
+.w.target{background:color-mix(in srgb,var(--c) 30%,#fff);animation:glowW 1s ease-in-out infinite}
+@keyframes glowW{50%{background:color-mix(in srgb,var(--c) 55%,#fff)}}
+.b{position:absolute;top:0;width:calc(100%/14*.62);height:58%;transform:translateX(-50%);background:linear-gradient(#3a3d48,#15161b);border-radius:0 0 10px 10px;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:10px;box-sizing:border-box;box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .08s}
+.b .lab{width:min(80%,34px);aspect-ratio:1;border-radius:50%;background:#4b4e5a;color:#fff;display:grid;place-items:center;font-weight:800;font-size:clamp(13px,1.8vw,19px)}
+.b.down{transform:translateX(-50%) translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.b.target{background:linear-gradient(#ffd166,#f4a300);animation:glowB 1s ease-in-out infinite}
+.b.target .lab{background:#24304a}
+@keyframes glowB{50%{box-shadow:0 0 0 6px var(--glow),0 4px 0 rgba(0,0,0,.35)}}
+.wiggle{animation:wig .4s ease-in-out!important}
+@keyframes wig{25%{translate:-5px 0}75%{translate:5px 0}}
+
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);display:flex;flex-direction:column;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+.ovhead{display:flex;align-items:center;gap:12px;padding-bottom:12px}
+.ovhead h2{margin:0;font-size:32px;font-weight:800;flex:1}
+.grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;padding:4px 2px 20px;-webkit-overflow-scrolling:touch}
+.card{background:var(--panel);border-radius:24px;padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 4px 0 rgba(0,0,0,.08);min-height:150px}
+.card.sel{box-shadow:0 0 0 5px var(--accent)}
+.card .em{font-size:60px;line-height:1.1}
+.card .t{font-size:19px;font-weight:800;text-align:center;line-height:1.15;text-wrap:balance}
+.card .lg{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em}
+.yay{align-items:center;justify-content:center;gap:24px;text-align:center}
+.yay .big{font-size:clamp(90px,16vw,160px);line-height:1;animation:bob 1.2s ease-in-out infinite}
+.yay .row{display:flex;gap:24px}
+.yay .round{width:110px;height:110px;font-size:54px}
+canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:30}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:600px){.round{width:52px;height:52px;font-size:24px}.songbtn{min-height:52px}.songbtn .em{font-size:30px;width:40px}.prog{display:none}}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="bar">
+    <button class="songbtn" id="pick" aria-label="Choose a song"><span class="em" id="sEm">🎵</span><span class="t" id="sTitle">…</span><span class="chev">▾</span></button>
+    <span class="prog" id="prog"></span>
+    <button class="round" id="listen" aria-label="Listen to the song">👂</button>
+    <button class="round" id="restart" aria-label="Start again">🔁</button>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="hint"><div class="arrow" id="arrow" hidden><span>▼</span></div></div>
+  <div class="kbd"><div class="keys" id="keys"></div></div>
+</div>
+
+<div class="ov" id="picker" hidden>
+  <div class="ovhead"><h2>🎵</h2><button class="round" id="closePick" aria-label="Close">✕</button></div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="ov yay" id="yay" hidden>
+  <div class="big">🌟</div>
+  <div class="row">
+    <button class="round" id="again" aria-label="Play again">🔁</button>
+    <button class="round" id="more" aria-label="Choose another song">🎵</button>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+
+<script>
+/* ============================================================
+   THE TOY: 14 white keys (1–14) and 9 black keys (b1–b9).
+   Pitches match the real toy: white 1 = G3 … white 14 = F5.
+   ============================================================ */
+const WHITE = [
+  // key, midi, staff step (E4 = 0), color
+  [1,55,-5,'#e8505b'],[2,57,-4,'#f2694a'],[3,59,-3,'#b0589c'],[4,60,-2,'#8b5aa6'],
+  [5,62,-1,'#6f6cc9'],[6,64,0,'#2f9bdd'],[7,65,1,'#3cae4c'],[8,67,2,'#f0862a'],
+  [9,69,3,'#e63946'],[10,71,4,'#e5507a'],[11,72,5,'#6b4c9a'],[12,74,6,'#4b6fd4'],
+  [13,76,7,'#1f9fd8'],[14,77,8,'#3fae4a']
+];
+// black key -> white key on its left
+const BLACK_LEFT = {1:1,2:2,3:4,4:5,5:7,6:8,7:9,8:11,9:12};
+const KEYS = {};       // id ('7' or 'b7') -> {id, midi, step, color, x}
+WHITE.forEach(([k,m,s,c])=>KEYS[String(k)]={id:String(k),midi:m,step:s,color:c,x:(k-.5)/14,black:false});
+Object.entries(BLACK_LEFT).forEach(([b,l])=>{const w=KEYS[String(l)];
+  KEYS['b'+b]={id:'b'+b,midi:w.midi+1,step:w.step+1,color:'#2b2d36',x:l/14,black:true,num:b};});
+const BY_MIDI = {}; Object.values(KEYS).forEach(k=>BY_MIDI[k.midi]=k);
+const NOTE = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function keyFor(tok){                       // "9", "b7", "C4", "Bb4", "F#4"
+  if(/^b?\d+$/.test(tok)) return KEYS[tok];
+  const m=tok.match(/^([A-G])(#|b)?(\d)$/); if(!m) return null;
+  const midi=12*(+m[3]+1)+NOTE[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);
+  return BY_MIDI[midi]||null;
+}
+
+/* ============================================================
+   SONG LIBRARY — to add a song, copy one entry.
+   melody: notes separated by spaces. A note is a toy key number
+           ("9", black keys "b7") or a note name ("C4", "Bb4").
+           Add ":beats" for length (default 1). "|" = bar line.
+   lyrics: one syllable per note, same order. "~" = no word,
+           "_" joins words on one note (de_es).
+   ============================================================ */
+const SONGS = [
+ {id:'slaap', title:'Slaap kindje, slaap', emoji:'🐑', lang:'NL', tempo:88,
+  melody:'9 8:.5 8:.5 7:2 | 9 11:.5 11:.5 b7 b7 | 9:4 | 9:.5 11:.5 11:.5 11:.5 b7:.5 9:.5 b7:.5 b7:.5 | b7:.5 9:.5 9:.5 9:.5 8:.5 7:.5 8:.5 8:.5 | 9 b7:.5 b7:.5 11:2 | 12 11:.5 b7:.5 9:.5 8:.5 7',
+  lyrics:'Slaap, kind- je slaap! Daar bui- ten loopt een schaap. Een schaap met wit- ~ te voet- jes, die drinkt zijn melk ~ zo zoet- jes! Slaap, kind- je slaap! Daar bui- ten loopt een schaap!'},
+ {id:'jacob', title:'Vader Jacob', emoji:'🔔', lang:'NL', tempo:112,
+  melody:'C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2',
+  lyrics:'Va- der Ja- cob, Va- der Ja- cob, slaapt gij nog? slaapt gij nog? Al- le klok- ken lui- den, al- le klok- ken lui- den, bim bam bom, bim bam bom!'},
+ {id:'martinillo', title:'Martinillo', emoji:'🛎️', lang:'ES', tempo:112,
+  melody:'C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2',
+  lyrics:'Mar- ti- ni- llo, Mar- ti- ni- llo, ¿duer- mes tú? ¿duer- mes tú? Sue- nan las cam- pa- nas, sue- nan las cam- pa- nas, din don dan, din don dan.'},
+ {id:'estrellita', title:'Estrellita, ¿dónde estás?', emoji:'🌟', lang:'ES', tempo:100,
+  melody:'C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2 | G4 G4 F4 F4 E4 E4 D4:2 | G4 G4 F4 F4 E4 E4 D4:2 | C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2',
+  lyrics:'Es- tre- lli- ta, ¿dón- de_es- tás? Me pre- gun- to qué se- rás. En el cie- lo_y en el mar, un dia- man- te de ver- dad. Es- tre- lli- ta, ¿dón- de_es- tás? Me pre- gun- to qué se- rás.'},
+ {id:'twinkle', title:'Twinkle, Twinkle, Little Star', emoji:'⭐', lang:'EN', tempo:100,
+  melody:'C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2 | G4 G4 F4 F4 E4 E4 D4:2 | G4 G4 F4 F4 E4 E4 D4:2 | C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2',
+  lyrics:'Twin- kle, twin- kle, lit- tle star, how I won- der what you are! Up a- bove the world so high, like a dia- mond in the sky. Twin- kle, twin- kle, lit- tle star, how I won- der what you are!'},
+ {id:'cumple', title:'Cumpleaños feliz', emoji:'🎂', lang:'ES', tempo:100,
+  melody:'C4:.75 C4:.25 D4 C4 F4 E4:2 | C4:.75 C4:.25 D4 C4 G4 F4:2 | C4:.75 C4:.25 C5 A4 F4 E4 D4:2 | Bb4:.75 Bb4:.25 A4 F4 G4 F4:2',
+  lyrics:'Cum- ple- a- ños fe- liz, cum- ple- a- ños fe- liz, te de- se- a- mos to- dos, cum- ple- a- ños fe- liz!'},
+ {id:'mary', title:'Mary Had a Little Lamb', emoji:'🐏', lang:'EN', tempo:110,
+  melody:'E4 D4 C4 D4 E4 E4 E4:2 | D4 D4 D4:2 | E4 G4 G4:2 | E4 D4 C4 D4 E4 E4 E4 E4 | D4 D4 E4 D4 C4:4',
+  lyrics:'Ma- ry had a lit- tle lamb, lit- tle lamb, lit- tle lamb, Ma- ry had a lit- tle lamb, its fleece was white as snow.'},
+ {id:'row', title:'Row, Row, Row Your Boat', emoji:'🚣', lang:'EN', tempo:100,
+  melody:'C4:1.5 C4:1.5 C4 D4:.5 E4:1.5 | E4 D4:.5 E4 F4:.5 G4:3 | C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5 E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5 | G4 F4:.5 E4 D4:.5 C4:3',
+  lyrics:'Row, row, row your boat, gent- ly down the stream. Mer- ri- ly, mer- ri- ly, mer- ri- ly, mer- ri- ly, life is but a dream.'},
+ {id:'macdonald', title:'Old MacDonald', emoji:'🐄', lang:'EN', tempo:116,
+  melody:'C4 C4 C4 G3 | A3 A3 G3:2 | E4 E4 D4 D4 | C4:3 G3 | C4 C4 C4 G3 | A3 A3 G3:2 | E4 E4 D4 D4 | C4:4',
+  lyrics:'Old Mac- Don- ald had a farm, E- I- E- I- O! And on that farm he had a cow, E- I- E- I- O!'},
+ {id:'london', title:'London Bridge', emoji:'🌉', lang:'EN', tempo:112,
+  melody:'G4:1.5 A4:.5 G4 F4 | E4 F4 G4:2 | D4 E4 F4:2 | E4 F4 G4:2 | G4:1.5 A4:.5 G4 F4 | E4 F4 G4:2 | D4:2 G4:2 | E4 C4:3',
+  lyrics:'Lon- don Bridge is fall- ing down, fall- ing down, fall- ing down. Lon- don Bridge is fall- ing down, my fair la- dy!'},
+ {id:'jingle', title:'Jingle Bells', emoji:'🛷', lang:'EN', tempo:130,
+  melody:'E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:.5 | E4:4 | F4 F4 F4:1.5 F4:.5 | F4 E4 E4 E4:.5 E4:.5 | E4 D4 D4 E4 | D4:2 G4:2 | E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:.5 | E4:4 | F4 F4 F4 F4 | F4 E4 E4 E4:.5 E4:.5 | G4 G4 F4 D4 | C4:4',
+  lyrics:'Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh, hey! Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh!'},
+ {id:'free', title:'Free play', emoji:'🎹', lang:'', free:true}
+];
+
+function parseSong(s){
+  if(s.free) return {...s, notes:[], bars:[]};
+  const lyr=(s.lyrics||'').trim().split(/\s+/).map(w=>w==='~'?'':w.replace(/_/g,' '));
+  const notes=[], bars=[]; let li=0;
+  s.melody.trim().split(/\s+/).forEach(tok=>{
+    if(tok==='|'){bars.push(notes.length);return;}
+    const [k,d]=tok.split(':'); const key=keyFor(k);
+    if(!key){console.warn('Unknown note',tok,'in',s.title);return;}
+    notes.push({key, beats:d?parseFloat(d):1, lyric:lyr[li++]||''});
+  });
+  return {...s, notes, bars};
+}
+
+/* ============================================================
+   SOUND — small toy-piano synth with Web Audio
+   ============================================================ */
+let ctx=null, master=null;
+function audio(){
+  if(!ctx){
+    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=.7;
+    const comp=ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+  }
+  if(ctx.state!=='running') ctx.resume();
+  return ctx;
+}
+function playMidi(midi,len=1.4){
+  const c=audio(), t=c.currentTime, f=440*Math.pow(2,(midi-69)/12);
+  const g=c.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.5,t+.006);
+  g.gain.exponentialRampToValueAtTime(.18,t+.25); g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(f*8,t); lp.frequency.exponentialRampToValueAtTime(f*2.5,t+.5);
+  g.connect(lp); lp.connect(master);
+  [[1,'triangle',1],[2,'sine',.35],[3,'sine',.12],[4.01,'sine',.06]].forEach(([mul,type,amp])=>{
+    const o=c.createOscillator(), og=c.createGain(); o.type=type; o.frequency.value=f*mul; og.gain.value=amp;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t+len+.05);
+  });
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const keyEls={};
+let song=null, idx=0, demo=null;
+
+function buildKeys(){
+  const box=$('keys');
+  WHITE.forEach(([k])=>{const K=KEYS[String(k)];
+    const el=document.createElement('div'); el.className='w'; el.style.setProperty('--c',K.color); el.dataset.k=K.id;
+    el.innerHTML=`<div class="lab">${k}</div>`; box.appendChild(el); keyEls[K.id]=el;});
+  Object.values(KEYS).filter(K=>K.black).forEach(K=>{
+    const el=document.createElement('div'); el.className='b'; el.dataset.k=K.id; el.style.left=(K.x*100)+'%';
+    el.innerHTML=`<div class="lab">${K.num}</div>`; box.appendChild(el); keyEls[K.id]=el;});
+  box.addEventListener('pointerdown',e=>{
+    const el=e.target.closest('[data-k]'); if(!el) return; e.preventDefault();
+    press(el.dataset.k, el);
+  });
+}
+function flash(el){el.classList.add('down'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('down'),180);}
+
+function press(id, el){
+  if(demo) stopDemo();
+  const K=KEYS[id]; playMidi(K.midi); flash(el||keyEls[id]);
+  if(!song||song.free||idx>=song.notes.length) return;
+  const target=song.notes[idx].key;
+  if(target.id===id){ pop(idx, target); idx++; render(); if(idx>=song.notes.length) setTimeout(celebrate,450); }
+  else { const t=keyEls[target.id]; t.classList.remove('wiggle'); void t.offsetWidth; t.classList.add('wiggle'); setTimeout(()=>t.classList.remove('wiggle'),450); }
+}
+
+/* staff drawing: E4 bottom line = step 0 */
+const SP=96, PADL=120, VH=262, STEPY=10, BASE=150;
+const yOf=step=>BASE-step*STEPY;
+function drawStrip(){
+  const strip=$('strip'); strip.innerHTML='';
+  if(song.free){strip.innerHTML='<div class="free">🎹 🎶</div>';return;}
+  const W=PADL+song.notes.length*SP+600;
+  let s=`<svg id="svg" viewBox="0 0 ${W} ${VH}" xmlns="http://www.w3.org/2000/svg">`;
+  for(let i=0;i<5;i++){const y=yOf(i*2); s+=`<line class="staffline" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`;}
+  s+=`<text x="16" y="${yOf(0)+22}" font-size="128" fill="var(--staff)" font-family="'Apple Symbols','Noto Music','Segoe UI Symbol',serif">𝄞</text>`;
+  song.bars.forEach(b=>{ if(b>0&&b<song.notes.length){const x=PADL+b*SP-SP/2; s+=`<line class="staffline" x1="${x}" x2="${x}" y1="${yOf(8)}" y2="${yOf(0)}"/>`;}});
+  song.notes.forEach((n,i)=>{
+    const x=PADL+i*SP, K=n.key, y=yOf(K.step);
+    let ledg=''; for(let st=-2; st>=K.step; st-=2) ledg+=`<line class="staffline" x1="${x-30}" x2="${x+30}" y1="${yOf(st)}" y2="${yOf(st)}"/>`;
+    s+=`<g class="n" id="n${i}">${ledg}<circle class="halo" cx="${x}" cy="${y}" r="30"/>
+      <g class="head"><ellipse cx="${x}" cy="${y}" rx="22" ry="16" transform="rotate(-18 ${x} ${y})" fill="${K.color}" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/>
+      <text class="num" x="${x}" y="${y+1}">${K.black?K.num:K.id}</text></g>
+      <g class="corn">${corn(x,y,K.color)}</g>
+      <text class="lyric" x="${x}" y="${VH-14}">${esc(n.lyric)}</text></g>`;
+  });
+  s+='</svg>'; strip.innerHTML=s; sizeSvg();
+}
+function corn(x,y,c){  // a puffy popcorn piece with a dot of the note's color
+  const puffs=[[0,-6,11],[-10,2,10],[10,2,10],[-4,9,9],[6,10,8],[0,0,9]];
+  return puffs.map(([dx,dy,r])=>`<circle cx="${x+dx}" cy="${y+dy}" r="${r}" fill="#fff6d8" stroke="#e8c87a" stroke-width="1.5"/>`).join('')
+    +`<circle cx="${x+1}" cy="${y+1}" r="5" fill="${c}"/>`;
+}
+function esc(t){return t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let scale=1;
+function sizeSvg(){const svg=$('svg'); if(!svg) return; const h=$('strip').clientHeight; scale=h/VH;
+  const vb=svg.viewBox.baseVal; svg.style.width=(vb.width*scale)+'px'; render();}
+
+function render(){
+  const notes=song.notes, done=idx>=notes.length;
+  Object.values(keyEls).forEach(el=>el.classList.remove('target'));
+  const arrow=$('arrow');
+  if(song.free||done){arrow.hidden=true;}
+  else{ const K=notes[idx].key; keyEls[K.id].classList.add('target');
+    arrow.hidden=false; arrow.style.left=`calc(10px + (100% - 20px) * ${K.x})`; arrow.style.setProperty('--c',K.black?'#f4a300':K.color);}
+  notes.forEach((n,i)=>{const g=$('n'+i); if(!g) return; g.classList.toggle('done',i<idx); g.classList.toggle('cur',i===idx);});
+  const svg=$('svg');
+  if(svg){const w=$('strip').clientWidth; const x=(PADL+Math.min(idx,notes.length-1)*SP)*scale;
+    svg.style.transform=`translateX(${Math.min(0,w*.32-x)}px)`;}
+  $('prog').textContent=song.free?'':`${Math.min(idx,notes.length)} / ${notes.length}`;
+}
+
+function loadSong(id){
+  stopDemo();
+  const s=SONGS.find(x=>x.id===id)||SONGS[0]; song=parseSong(s); idx=0;
+  $('sEm').textContent=s.emoji; $('sTitle').textContent=s.title;
+  $('listen').hidden=$('restart').hidden=!!s.free;
+  try{localStorage.setItem('piano-song',s.id);}catch(e){}
+  drawStrip(); render();
+}
+
+/* listen: play the song with the highlight moving */
+function startDemo(){
+  audio(); if(demo){stopDemo();return;}
+  idx=0; render(); $('listen').classList.add('on');
+  const beat=60/(song.tempo||100); let i=0;
+  const step=()=>{
+    if(i>=song.notes.length){stopDemo(); idx=0; render(); return;}
+    const n=song.notes[i]; idx=i; render(); playMidi(n.key.midi,Math.max(.6,n.beats*beat*1.3)); flash(keyEls[n.key.id]);
+    i++; demo=setTimeout(step,n.beats*beat*1000);
+  };
+  demo=setTimeout(step,150);
+}
+function stopDemo(){ if(demo){clearTimeout(demo); demo=null;} $('listen').classList.remove('on'); }
+
+/* song picker */
+function buildPicker(){
+  const g=$('grid'); g.innerHTML='';
+  SONGS.forEach(s=>{const b=document.createElement('button'); b.className='card'+(song&&song.id===s.id?' sel':'');
+    b.innerHTML=`<span class="em">${s.emoji}</span><span class="t">${esc(s.title)}</span><span class="lg">${s.lang}</span>`;
+    b.onclick=()=>{audio(); $('picker').hidden=true; loadSong(s.id);}; g.appendChild(b);});
+}
+$('pick').onclick=()=>{audio(); buildPicker(); $('picker').hidden=false;};
+$('closePick').onclick=()=>$('picker').hidden=true;
+$('restart').onclick=()=>{audio(); stopDemo(); idx=0; render();};
+$('listen').onclick=startDemo;
+$('again').onclick=()=>{$('yay').hidden=true; idx=0; render();};
+$('more').onclick=()=>{$('yay').hidden=true; buildPicker(); $('picker').hidden=false;};
+
+/* celebration */
+function celebrate(){
+  $('yay').hidden=false;
+  [0,4,7,12].forEach((st,i)=>setTimeout(()=>playMidi(72+st,1.2),i*130));
+  const cols=WHITE.map(w=>w[3]);
+  for(let k=0;k<140;k++) parts.push({kind:'conf',x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*16,vy:-Math.random()*16-4,g:.45,r:6+Math.random()*7,c:cols[Math.random()*cols.length|0],a:Math.random()*6,va:.2,life:150});
+  for(let k=0;k<30;k++) parts.push({kind:'kernel',x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,g:.45,r:12+Math.random()*8,a:Math.random()*6,va:(Math.random()-.5)*.3,life:150});
+  runFx();
+}
+/* shared particle layer for popcorn bursts and confetti */
+const fx=$('fx'), fc=fx.getContext('2d'); let parts=[], running=false;
+function fitFx(){const d=devicePixelRatio||1; fx.width=innerWidth*d; fx.height=innerHeight*d; fc.setTransform(d,0,0,d,0,0);}
+fitFx(); addEventListener('resize',fitFx);
+function runFx(){ if(running) return; running=true; (function tick(){
+  fc.clearRect(0,0,innerWidth,innerHeight);
+  parts=parts.filter(p=>p.life>0);
+  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.vx*=.985;p.a+=p.va;p.life--;
+    fc.save(); fc.globalAlpha=Math.min(1,p.life/20); fc.translate(p.x,p.y); fc.rotate(p.a);
+    if(p.kind==='kernel'){ fc.fillStyle='#fff6d8'; fc.strokeStyle='#e0bd6a'; fc.lineWidth=1.5;
+      [[0,-.5,.55],[-.5,.2,.5],[.5,.2,.5],[0,.4,.45]].forEach(([dx,dy,r])=>{fc.beginPath();fc.arc(dx*p.r,dy*p.r,r*p.r,0,7);fc.fill();fc.stroke();}); }
+    else if(p.kind==='spark'){ fc.fillStyle=p.c; fc.beginPath(); fc.arc(0,0,p.r,0,7); fc.fill(); }
+    else { fc.fillStyle=p.c; fc.fillRect(-p.r/2,-p.r/2,p.r,p.r*.6); }
+    fc.restore();});
+  if(parts.length) requestAnimationFrame(tick); else {running=false; fc.clearRect(0,0,innerWidth,innerHeight);}
+})(); }
+function pop(i,K){
+  popSound();
+  const g=$('n'+i); if(!g) return; const r=g.querySelector('.head').getBoundingClientRect();
+  const x=r.left+r.width/2, y=r.top+r.height/2, s=Math.max(.7,scale);
+  for(let k=0;k<9;k++) parts.push({kind:'kernel',x,y,vx:(Math.random()-.5)*9,vy:-4-Math.random()*8,g:.42,r:(9+Math.random()*7)*s,a:Math.random()*6,va:(Math.random()-.5)*.3,life:55+Math.random()*25});
+  for(let k=0;k<10;k++) parts.push({kind:'spark',x,y,vx:(Math.random()-.5)*12,vy:(Math.random()-.5)*12,g:.15,r:3+Math.random()*3,c:K.black?'#f4a300':K.color,a:0,va:0,life:25+Math.random()*10});
+  runFx();
+}
+function popSound(){ // a short "pop": noise burst + quick downward blip
+  const c=audio(), t=c.currentTime+.02;
+  const buf=c.createBuffer(1,c.sampleRate*.06,c.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const n=c.createBufferSource(); n.buffer=buf; const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800; bp.Q.value=1.2;
+  const ng=c.createGain(); ng.gain.value=.5; n.connect(bp); bp.connect(ng); ng.connect(master); n.start(t);
+  const o=c.createOscillator(), og=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(900,t); o.frequency.exponentialRampToValueAtTime(180,t+.08);
+  og.gain.setValueAtTime(.25,t); og.gain.exponentialRampToValueAtTime(.0001,t+.1); o.connect(og); og.connect(master); o.start(t); o.stop(t+.12);
+}
+/* keep the iPad screen on while playing */
+let lock=null; document.addEventListener('pointerdown',()=>{ if(!lock&&navigator.wakeLock) navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>lock=null);}).catch(()=>{}); },{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('dblclick',e=>e.preventDefault());
+
+buildKeys();
+let saved=null; try{saved=localStorage.getItem('piano-song');}catch(e){}
+loadSong(saved||'twinkle');
+new ResizeObserver(sizeSvg).observe($('strip'));
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
