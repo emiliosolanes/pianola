@@ -105,12 +105,19 @@ button:focus-visible{outline:4px solid var(--accent);outline-offset:3px}
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 .ovhead{display:flex;align-items:center;gap:12px;padding-bottom:12px}
 .ovhead h2{margin:0;font-size:32px;font-weight:800;flex:1}
+.grid{scroll-behavior:smooth}
 .grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;padding:4px 2px 20px;-webkit-overflow-scrolling:touch}
 .card{background:var(--panel);border-radius:24px;padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 4px 0 rgba(0,0,0,.08);min-height:150px}
 .card.sel{box-shadow:0 0 0 5px var(--accent)}
 .card .em{font-size:60px;line-height:1.1}
 .card .t{font-size:19px;font-weight:800;text-align:center;line-height:1.15;text-wrap:balance}
-.card .lg{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em}
+.card .lg{font-size:14px;font-weight:700;color:var(--muted);text-align:center;line-height:1.15}
+.cats{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 12px;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex:none}
+.cats::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--panel);border-radius:999px;padding:8px 16px;font-size:19px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.08);white-space:nowrap}
+.chip.on{background:var(--accent);color:#24304a}
+.sec{grid-column:1/-1;margin:14px 4px 0;font-size:26px;font-weight:800;display:flex;align-items:center;gap:10px;scroll-margin-top:8px}
+.sec:first-child{margin-top:0}
 .yay{align-items:center;justify-content:center;gap:24px;text-align:center}
 .yay .big{font-size:clamp(90px,16vw,160px);line-height:1;animation:bob 1.2s ease-in-out infinite}
 .yay .row{display:flex;gap:24px}
@@ -147,10 +154,11 @@ html,body{height:100dvh}
 
 <div id="app">
   <div class="bar">
-    <button class="songbtn" id="pick" aria-label="Choose a song"><span class="em" id="sEm">🎵</span><span class="t" id="sTitle">…</span><span class="chev">▾</span></button>
+    <button class="songbtn" id="pick" aria-label="Elegir canción"><span class="em" id="sEm">🎵</span><span class="t" id="sTitle">…</span><span class="chev">▾</span></button>
     <span class="prog" id="prog"></span>
-    <button class="round" id="listen" aria-label="Listen to the song">👂</button>
-    <button class="round" id="restart" aria-label="Start again">🔁</button>
+    <button class="round" id="slow" aria-label="Más despacio" aria-pressed="false">🐢</button>
+    <button class="round" id="listen" aria-label="Escuchar la canción">👂</button>
+    <button class="round" id="restart" aria-label="Empezar otra vez">🔁</button>
   </div>
   <div class="strip" id="strip"></div>
   <div class="hint"><div class="arrow" id="arrow" hidden><span>▼</span></div></div>
@@ -158,14 +166,15 @@ html,body{height:100dvh}
 </div>
 
 <div class="ov" id="picker" hidden>
-  <div class="ovhead"><h2>🎵</h2><button class="round" id="closePick" aria-label="Close">✕</button></div>
+  <div class="ovhead"><h2>🎵 Canciones</h2><button class="round" id="closePick" aria-label="Cerrar">✕</button></div>
+  <div class="cats" id="cats"></div>
   <div class="grid" id="grid"></div>
 </div>
 <div class="ov yay" id="yay" hidden>
   <div class="big">🌟</div>
   <div class="row">
-    <button class="round" id="again" aria-label="Play again">🔁</button>
-    <button class="round" id="more" aria-label="Choose another song">🎵</button>
+    <button class="round" id="again" aria-label="Otra vez">🔁</button>
+    <button class="round" id="more" aria-label="Elegir otra canción">🎵</button>
   </div>
 </div>
 <canvas id="fx"></canvas>
@@ -205,41 +214,85 @@ function keyFor(tok){                       // "9", "b7", "C4", "Bb4", "F#4"
    lyrics: one syllable per note, same order. "~" = no word,
            "_" joins words on one note (de_es).
    ============================================================ */
+const CATS = [
+  {id:'libre',    name:'Tocar libre',          em:'🎹'},
+  {id:'infantil', name:'Infantiles',           em:'🧸'},
+  {id:'pasodoble',name:'Pasodobles',           em:'🐂'},
+  {id:'flamenco', name:'Flamenco',             em:'💃'},
+  {id:'folclore', name:'Folclore',             em:'🪗'},
+  {id:'navidad',  name:'Villancicos',          em:'🎄'},
+  {id:'clasica',  name:'Clásica española',     em:'🎻'},
+  {id:'mundo',    name:'En inglés y neerlandés',em:'🌍'}
+];
+// cat: one of CATS; sub: small line under the title in the song list
 const SONGS = [
- {id:'slaap', title:'Slaap kindje, slaap', emoji:'🐑', lang:'NL', tempo:88,
+ {id:'slaap', cat:'mundo', sub:'Neerlandés', title:'Slaap kindje, slaap', emoji:'🐑', lang:'NL', tempo:88,
   melody:'9 8:.5 8:.5 7:2 | 9 11:.5 11:.5 b7 b7 | 9:4 | 9:.5 11:.5 11:.5 11:.5 b7:.5 9:.5 b7:.5 b7:.5 | b7:.5 9:.5 9:.5 9:.5 8:.5 7:.5 8:.5 8:.5 | 9 b7:.5 b7:.5 11:2 | 12 11:.5 b7:.5 9:.5 8:.5 7',
   lyrics:'Slaap, kind- je slaap! Daar bui- ten loopt een schaap. Een schaap met wit- ~ te voet- jes, die drinkt zijn melk ~ zo zoet- jes! Slaap, kind- je slaap! Daar bui- ten loopt een schaap!'},
- {id:'jacob', title:'Vader Jacob', emoji:'🔔', lang:'NL', tempo:112,
+ {id:'jacob', cat:'mundo', sub:'Neerlandés', title:'Vader Jacob', emoji:'🔔', lang:'NL', tempo:112,
   melody:'C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2',
   lyrics:'Va- der Ja- cob, Va- der Ja- cob, slaapt gij nog? slaapt gij nog? Al- le klok- ken lui- den, al- le klok- ken lui- den, bim bam bom, bim bam bom!'},
- {id:'martinillo', title:'Martinillo', emoji:'🛎️', lang:'ES', tempo:112,
+ {id:'martinillo', cat:'infantil', sub:'Canción infantil', title:'Martinillo', emoji:'🛎️', lang:'ES', tempo:112,
   melody:'C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2',
   lyrics:'Mar- ti- ni- llo, Mar- ti- ni- llo, ¿duer- mes tú? ¿duer- mes tú? Sue- nan las cam- pa- nas, sue- nan las cam- pa- nas, din don dan, din don dan.'},
- {id:'estrellita', title:'Estrellita, ¿dónde estás?', emoji:'🌟', lang:'ES', tempo:100,
+ {id:'estrellita', cat:'infantil', sub:'Canción infantil', title:'Estrellita, ¿dónde estás?', emoji:'🌟', lang:'ES', tempo:100,
   melody:'C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2 | G4 G4 F4 F4 E4 E4 D4:2 | G4 G4 F4 F4 E4 E4 D4:2 | C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2',
   lyrics:'Es- tre- lli- ta, ¿dón- de_es- tás? Me pre- gun- to qué se- rás. En el cie- lo_y en el mar, un dia- man- te de ver- dad. Es- tre- lli- ta, ¿dón- de_es- tás? Me pre- gun- to qué se- rás.'},
- {id:'twinkle', title:'Twinkle, Twinkle, Little Star', emoji:'⭐', lang:'EN', tempo:100,
+ {id:'twinkle', cat:'mundo', sub:'Inglés', title:'Twinkle, Twinkle, Little Star', emoji:'⭐', lang:'EN', tempo:100,
   melody:'C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2 | G4 G4 F4 F4 E4 E4 D4:2 | G4 G4 F4 F4 E4 E4 D4:2 | C4 C4 G4 G4 A4 A4 G4:2 | F4 F4 E4 E4 D4 D4 C4:2',
   lyrics:'Twin- kle, twin- kle, lit- tle star, how I won- der what you are! Up a- bove the world so high, like a dia- mond in the sky. Twin- kle, twin- kle, lit- tle star, how I won- der what you are!'},
- {id:'cumple', title:'Cumpleaños feliz', emoji:'🎂', lang:'ES', tempo:100,
+ {id:'cumple', cat:'infantil', sub:'Para cumpleaños', title:'Cumpleaños feliz', emoji:'🎂', lang:'ES', tempo:100,
   melody:'C4:.75 C4:.25 D4 C4 F4 E4:2 | C4:.75 C4:.25 D4 C4 G4 F4:2 | C4:.75 C4:.25 C5 A4 F4 E4 D4:2 | Bb4:.75 Bb4:.25 A4 F4 G4 F4:2',
   lyrics:'Cum- ple- a- ños fe- liz, cum- ple- a- ños fe- liz, te de- se- a- mos to- dos, cum- ple- a- ños fe- liz!'},
- {id:'mary', title:'Mary Had a Little Lamb', emoji:'🐏', lang:'EN', tempo:110,
+ {id:'mary', cat:'mundo', sub:'Inglés', title:'Mary Had a Little Lamb', emoji:'🐏', lang:'EN', tempo:110,
   melody:'E4 D4 C4 D4 E4 E4 E4:2 | D4 D4 D4:2 | E4 G4 G4:2 | E4 D4 C4 D4 E4 E4 E4 E4 | D4 D4 E4 D4 C4:4',
   lyrics:'Ma- ry had a lit- tle lamb, lit- tle lamb, lit- tle lamb, Ma- ry had a lit- tle lamb, its fleece was white as snow.'},
- {id:'row', title:'Row, Row, Row Your Boat', emoji:'🚣', lang:'EN', tempo:100,
+ {id:'row', cat:'mundo', sub:'Inglés', title:'Row, Row, Row Your Boat', emoji:'🚣', lang:'EN', tempo:100,
   melody:'C4:1.5 C4:1.5 C4 D4:.5 E4:1.5 | E4 D4:.5 E4 F4:.5 G4:3 | C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5 E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5 | G4 F4:.5 E4 D4:.5 C4:3',
   lyrics:'Row, row, row your boat, gent- ly down the stream. Mer- ri- ly, mer- ri- ly, mer- ri- ly, mer- ri- ly, life is but a dream.'},
- {id:'macdonald', title:'Old MacDonald', emoji:'🐄', lang:'EN', tempo:116,
+ {id:'macdonald', cat:'mundo', sub:'Inglés', title:'Old MacDonald', emoji:'🐄', lang:'EN', tempo:116,
   melody:'C4 C4 C4 G3 | A3 A3 G3:2 | E4 E4 D4 D4 | C4:3 G3 | C4 C4 C4 G3 | A3 A3 G3:2 | E4 E4 D4 D4 | C4:4',
   lyrics:'Old Mac- Don- ald had a farm, E- I- E- I- O! And on that farm he had a cow, E- I- E- I- O!'},
- {id:'london', title:'London Bridge', emoji:'🌉', lang:'EN', tempo:112,
+ {id:'london', cat:'mundo', sub:'Inglés', title:'London Bridge', emoji:'🌉', lang:'EN', tempo:112,
   melody:'G4:1.5 A4:.5 G4 F4 | E4 F4 G4:2 | D4 E4 F4:2 | E4 F4 G4:2 | G4:1.5 A4:.5 G4 F4 | E4 F4 G4:2 | D4:2 G4:2 | E4 C4:3',
   lyrics:'Lon- don Bridge is fall- ing down, fall- ing down, fall- ing down. Lon- don Bridge is fall- ing down, my fair la- dy!'},
- {id:'jingle', title:'Jingle Bells', emoji:'🛷', lang:'EN', tempo:130,
+ {id:'jingle', cat:'mundo', sub:'Inglés', title:'Jingle Bells', emoji:'🛷', lang:'EN', tempo:130,
   melody:'E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:.5 | E4:4 | F4 F4 F4:1.5 F4:.5 | F4 E4 E4 E4:.5 E4:.5 | E4 D4 D4 E4 | D4:2 G4:2 | E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:.5 | E4:4 | F4 F4 F4 F4 | F4 E4 E4 E4:.5 E4:.5 | G4 G4 F4 D4 | C4:4',
   lyrics:'Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh, hey! Jin- gle bells, jin- gle bells, jin- gle all the way! Oh what fun it is to ride in a one- horse o- pen sleigh!'},
- {id:'free', title:'Free play', emoji:'🎹', lang:'', free:true}
+ {id:'asturias-patria', cat:'folclore', sub:'Asturias', title:'Asturias, patria querida', emoji:'⛰️', lang:'ES', tempo:96,
+  melody:'C4:2 | E4:2 E4:2 | F4 E4:.5 F4:.5 G4 A4 | G4:4 G4:2 | A4:2 F4:2 | A4 G4:.5 F4:.5 G4 G4:.5 F4:.5 | E4:4',
+  lyrics:'As- tu- rias, pa- tria ~ que- ri- da, As- tu- rias de mis ~ a- mo- ~ res.'},
+ {id:'espanacani', cat:'pasodoble', sub:'Pascual Marquina', title:'España cañí', emoji:'🐂', lang:'ES', tempo:112,
+  melody:'E4:.5 G#4:.5 B4:.5 E5:.5 | E5 D5:.5 C5:.5 | F4:.5 A4:.5 C5:.5 F5:.5 | F5 E5:.5 D5:.5 | G4:.5 B4:.5 D5:.5 F5:.5 | E5:.5 D5:.5 C5:.5 B4:.5 | C5:.5 B4:.5 A4:.5 G#4:.5 | B4:2 | E4:.5 G#4:.5 B4:.5 E5:.5 | E5 D5:.5 C5:.5 | F4:.5 A4:.5 C5:.5 F5:.5 | E5:.5 D5:.5 C5:.5 B4:.5 | C5:.5 B4:.5 A4:.5 G#4:.5 | A4:2',
+  lyrics:''},
+ {id:'jaleo', cat:'flamenco', sub:'Popular andaluza', title:'Anda jaleo', emoji:'💃', lang:'ES', tempo:126,
+  melody:'D5 D5 D5 D5 C5 Bb4:.5 C5:.5 A4:.5 Bb4:.5 C5 D5:2 | D5 C5 Bb4 A4 G4 A4 Bb4 A4:2 | A4 D5 C5 D5 Bb4 A4 Bb4 A4:2 | A4 D5 C5 D5 Bb4 A4 G4 F4 E4 D4:2',
+  lyrics:'Yo me su- bí_a un pi- ~ no ~ ver- de, por ver si la di- vi- sa- ba. ¡An- da ja- le- o, ja- le- o! ¡An- da ja- le- o, ja- le- ~ ~ o!'},
+ {id:'muleros', cat:'flamenco', sub:'Popular andaluza', title:'Los cuatro muleros', emoji:'🫏', lang:'ES', tempo:108,
+  melody:'E4 A4 A4 A4 B4 C5 B4 | C5 B4 A4 G#4 A4:2 | E4 A4 A4 A4 B4 C5 B4 | A4 G4 F4 F4 E4:2',
+  lyrics:'De los cua- tro mu- le- ros que van al a- gua, el de la mu- la par- da me ro- ba_el al- ma.'},
+ {id:'vito', cat:'flamenco', sub:'Popular andaluza', title:'El vito', emoji:'🌹', lang:'ES', tempo:132,
+  melody:'E4:.5 A4:.5 A4:.5 A4:.5 B4:.5 C5:.5 | B4:.5 A4:1 | E5:.5 D5:.5 C5:.5 B4:.5 A4:.5 G4:.5 | F4:.5 E4:1 | E4:.5 A4:.5 A4:.5 A4:.5 B4:.5 C5:.5 | B4:.5 A4:1 | E5:.5 D5:.5 C5:.5 B4:.5 A4:.5 G4:.5 | F4:.5 E4:1.5',
+  lyrics:'U- na vie- ja va- le_un re- al, y_u- na mo- za dos pe- se- tas; pe- ro co- mo soy tan po- bre, me voy a las ba- ra- te- ras.'},
+ {id:'sevillanas', cat:'flamenco', sub:'Popular sevillana', title:'Sevillanas', emoji:'🪭', lang:'ES', tempo:120,
+  melody:'E5 D5 C5 B4 A4:2 | C5 C5 B4 A4 G#4 A4 B4 C5 D5 C5 B4 A4:2 | E5 E5 D5 C5 B4 C5 B4:2 | E5 D5 C5 B4 A4:3',
+  lyrics:'¡Vi- va Se- vi- lla! Lle- van las se- vi- lla- nas en la man- ti- lla un le- tre- ro que di- ce: ¡Vi- va Se- vi- lla!'},
+ {id:'tarara', cat:'folclore', sub:'Popular castellana', title:'La Tarara', emoji:'👗', lang:'ES', tempo:116,
+  melody:'A4 A4 A4 A4 Bb4 A4 G4 A4 Bb4 A4 G4:2 | G4 G4 G4 G4 A4 G4 F4 G4 A4 G4 F4:2 | D5 D5 C5 Bb4 A4:2 | C5 C5 Bb4 A4 G4:2 | Bb4 Bb4 A4 G4 F4 G4 | A4 G4 F4 E4 D4:2',
+  lyrics:'Tie- ne la Ta- ra- ra_un ves- ti- do blan- co, que só- lo se po- ne_en el Jue- ves San- to. La Ta- ra- ra sí, la Ta- ra- ra no, la Ta- ra- ra ni- ña, que la_he vis- to yo.'},
+ {id:'peces', cat:'navidad', sub:'Villancico popular', title:'Los peces en el río', emoji:'🐟', lang:'ES', tempo:120,
+  melody:'A4 B4 C5 C5 C5 C5 C5 C5 | C5 D5 C5 D5 C5 B4 B4 A4:2 | E5 E5 E5 D5 C5 D5 E5 D5 | C5 C5 B4 A4 B4 C5 B4:2 | E5 E5 E5 D5 C5 D5 E5 D5 | C5 B4 A4 B4 G#4 G#4 A4:2',
+  lyrics:'La Vir- gen se_es- tá pei- nan- do en- tre cor- ti- na_y cor- ti- na. Pe- ro mi- ra có- mo be- ben los pe- ces en el rí- o, pe- ro mi- ra có- mo be- ben por ver a Dios na- ci- do.'},
+ {id:'campana', cat:'navidad', sub:'Villancico popular', title:'Campana sobre campana', emoji:'🔔', lang:'ES', tempo:116,
+  melody:'F4 F4 F4 F4 E4:.5 F4:.5 G4 E4 C4:2 | F4 F4 F4 E4 F4 G4 A4:2 | A4 A4 A4 G4 A4 Bb4 G4 E4:2 | G4 G4 G4 G4 F4 E4 D4 C4:2 | C5:2 A4:2 | Bb4 A4 G4 F4 G4 A4:2 | A4 A4 Bb4 A4 G4 F4 G4 | A4 G4 F4 G4 E4 F4:3',
+  lyrics:'Cam- pa- na so- bre ~ cam- pa- na, y so- bre cam- pa- na_u- na, a- só- ma- te_a la ven- ta- na, ve- rás al Ni- ño_en la cu- na. Be- lén, cam- pa- nas de Be- lén, que los án- ge- les to- can, ¿qué nue- vas me tra- éis?'},
+ {id:'leyenda', cat:'clasica', sub:'Isaac Albéniz', title:'Asturias (Leyenda)', emoji:'🎸', lang:'ES', tempo:92,
+  melody:'B4:.5 F#4:.5 B4:.5 G4:.5 B4:.5 E4:.5 B4:.5 G4:.5 | B4:.5 F#4:.5 B4:.5 G4:.5 B4:.5 E4:.5 B4:.5 G4:.5 | B4:.5 F#4:.5 B4:.5 G4:.5 B4:.5 E4:.5 B4:.5 G4:.5 | B4:.5 F#4:.5 B4:.5 G4:.5 B4:.5 E4:.5 B4:.5 G4:.5 | E4:2',
+  lyrics:''},
+ {id:'granvals', cat:'clasica', sub:'Francisco Tárrega', title:'Gran vals', emoji:'🎼', lang:'ES', tempo:132,
+  melody:'E5:.5 D5:.5 F#4 G#4 | C#5:.5 B4:.5 D4 E4 | B4:.5 A4:.5 C#4 E4 | A4:3',
+  lyrics:''},
+ {id:'free', cat:'libre', sub:'Sin canción', title:'Tocar libre', emoji:'🎹', lang:'', free:true}
 ];
 
 function parseSong(s){
@@ -296,10 +349,19 @@ function buildKeys(){
   Object.values(KEYS).filter(K=>K.black).forEach(K=>{
     const el=document.createElement('div'); el.className='b'; el.dataset.k=K.id; el.style.left=(K.x*100)+'%';
     el.innerHTML=`<div class="lab">${K.num}</div>`; box.appendChild(el); keyEls[K.id]=el;});
+  // tap a key, or slide the finger across the keys to play each one it touches
+  const fingers={};
   box.addEventListener('pointerdown',e=>{
     const el=e.target.closest('[data-k]'); if(!el) return; e.preventDefault();
-    press(el.dataset.k, el);
+    fingers[e.pointerId]=el.dataset.k; press(el.dataset.k, el);
   });
+  box.addEventListener('pointermove',e=>{
+    if(!(e.pointerId in fingers)) return;
+    const hit=document.elementFromPoint(e.clientX,e.clientY), el=hit&&hit.closest('#keys [data-k]');
+    if(el&&el.dataset.k!==fingers[e.pointerId]){fingers[e.pointerId]=el.dataset.k; press(el.dataset.k, el);}
+  });
+  const lift=e=>{delete fingers[e.pointerId];};
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>box.addEventListener(t,lift));
 }
 function flash(el){el.classList.add('down'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('down'),180);}
 
@@ -362,7 +424,7 @@ function loadSong(id){
   stopDemo();
   const s=SONGS.find(x=>x.id===id)||SONGS[0]; song=parseSong(s); idx=0;
   $('sEm').textContent=s.emoji; $('sTitle').textContent=s.title;
-  $('listen').hidden=$('restart').hidden=!!s.free;
+  $('listen').hidden=$('restart').hidden=$('slow').hidden=!!s.free;
   try{localStorage.setItem('piano-song',s.id);}catch(e){}
   drawStrip(); render();
 }
@@ -371,7 +433,7 @@ function loadSong(id){
 function startDemo(){
   audio(); if(demo){stopDemo();return;}
   idx=0; render(); $('listen').classList.add('on');
-  const beat=60/(song.tempo||100); let i=0;
+  const beat=60/((song.tempo||100)*(slow?.6:1)); let i=0;
   const step=()=>{
     if(i>=song.notes.length){stopDemo(); idx=0; render(); return;}
     const n=song.notes[i]; idx=i; render(); playMidi(n.key.midi,Math.max(.6,n.beats*beat*1.3)); flash(keyEls[n.key.id]);
@@ -381,13 +443,26 @@ function startDemo(){
 }
 function stopDemo(){ if(demo){clearTimeout(demo); demo=null;} $('listen').classList.remove('on'); }
 
-/* song picker */
+/* song picker: songs grouped by category, with chips on top to jump to each group */
 function buildPicker(){
-  const g=$('grid'); g.innerHTML='';
-  SONGS.forEach(s=>{const b=document.createElement('button'); b.className='card'+(song&&song.id===s.id?' sel':'');
-    b.innerHTML=`<span class="em">${s.emoji}</span><span class="t">${esc(s.title)}</span><span class="lg">${s.lang}</span>`;
-    b.onclick=()=>{audio(); $('picker').hidden=true; loadSong(s.id);}; g.appendChild(b);});
+  const g=$('grid'), cats=$('cats'); g.innerHTML=''; cats.innerHTML='';
+  const card=s=>{const b=document.createElement('button'); b.className='card'+(song&&song.id===s.id?' sel':'');
+    b.innerHTML=`<span class="em">${s.emoji}</span><span class="t">${esc(s.title)}</span><span class="lg">${esc(s.sub||'')}</span>`;
+    b.onclick=()=>{audio(); $('picker').hidden=true; loadSong(s.id);}; return b;};
+  CATS.forEach(c=>{
+    const list=SONGS.filter(s=>s.cat===c.id); if(!list.length) return;
+    const h=document.createElement('div'); h.className='sec'; h.id='sec-'+c.id; h.innerHTML=`<span>${c.em}</span><span>${esc(c.name)}</span>`; g.appendChild(h);
+    list.forEach(s=>g.appendChild(card(s)));
+    const chip=document.createElement('button'); chip.className='chip'; chip.textContent=c.em+' '+c.name;
+    chip.onclick=()=>{cats.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===chip)); g.scrollTo({top:h.offsetTop-g.offsetTop-4});};
+    cats.appendChild(chip);
+  });
+  const sel=g.querySelector('.card.sel'); if(sel) requestAnimationFrame(()=>{g.style.scrollBehavior='auto'; g.scrollTop=sel.offsetTop-g.offsetTop-60; g.style.scrollBehavior='';});
 }
+let slow=false; try{slow=localStorage.getItem('piano-slow')==='1';}catch(e){}
+function setSlow(v){slow=v; $('slow').classList.toggle('on',v); $('slow').setAttribute('aria-pressed',v); try{localStorage.setItem('piano-slow',v?'1':'0');}catch(e){}}
+setSlow(slow);
+$('slow').onclick=()=>{audio(); setSlow(!slow); if(demo){stopDemo(); startDemo();}};
 $('pick').onclick=()=>{audio(); buildPicker(); $('picker').hidden=false;};
 $('closePick').onclick=()=>$('picker').hidden=true;
 $('restart').onclick=()=>{audio(); stopDemo(); idx=0; render();};
