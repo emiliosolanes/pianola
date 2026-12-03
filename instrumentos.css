@@ -1,0 +1,130 @@
+/* Instruments: switcher in the top bar, instrument menu, and the xylophone, drums and guitar screens with their monsters. */
+
+/* top bar switcher: ◀ instrument ▶ */
+.instsw{display:flex;align-items:center;gap:4px;flex:none}
+.instsw .arr{width:40px;height:64px;border-radius:20px;background:var(--panel);font-size:22px;color:var(--muted);box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.instsw .inst{font-size:34px}
+
+/* the piano rows hide when another instrument is on */
+#app.alt{grid-template-rows:auto minmax(150px,1fr) minmax(200px,50%)}
+#app.alt>.strip,#app.alt>.hint,#app.alt>.kbd{display:none}
+#app:not(.alt)>#stage,#app:not(.alt)>#play{display:none}
+
+/* stage: song track on top, monsters below */
+.stage{position:relative;display:grid;grid-template-rows:auto 1fr;gap:4px;min-height:0;background:var(--panel);border-radius:26px;overflow:hidden;
+  box-shadow:inset 0 0 0 3px rgba(0,0,0,.04)}
+.stage .floor{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg2) 70%,transparent))}
+.track{position:relative;height:96px;overflow:hidden}
+.track.empty{height:0}
+.rail{position:absolute;left:0;top:0;height:100%;display:flex;align-items:flex-start;transition:transform .45s cubic-bezier(.3,.8,.3,1)}
+.bub{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;padding-top:10px;gap:4px}
+.bub .dot{width:52px;height:52px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;
+  box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);transition:transform .25s,opacity .25s;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.bub .ly{font-size:17px;font-weight:700;white-space:nowrap;max-width:90px;overflow:visible;text-align:center;transition:opacity .3s}
+.bub.cur .dot{animation:bob 1s ease-in-out infinite;box-shadow:0 0 0 6px var(--glow),inset 0 -4px 0 rgba(0,0,0,.18)}
+.bub.cur .ly{font-size:21px;font-weight:800}
+.bub.done .dot{transform:scale(.55);opacity:.35}
+.bub.done .ly{opacity:.35}
+.monsters{position:relative;display:flex;align-items:flex-end;justify-content:space-around;min-height:0;padding:0 4% 2%}
+.mon{height:100%;max-height:260px;aspect-ratio:120/140;position:relative}
+.mon.side{height:74%}
+.mon svg{width:100%;height:100%;overflow:visible;display:block}
+
+/* monster motion */
+.mon .whole{transform-origin:60px 138px;animation:breathe 2.6s ease-in-out infinite}
+.mon .lid{transform-origin:center;transform-box:fill-box;transform:scaleY(0);animation:blink 4.5s infinite}
+.mon .arm{transition:transform .12s}
+.mon .arm.l{transform-origin:26px 82px}
+.mon .arm.r{transform-origin:94px 82px}
+.mon.hit .arm.l{animation:strikeL .22s ease-out}
+.mon.hit .arm.r{animation:strikeR .22s ease-out .05s}
+.mon.hop .whole{animation:hop2 .42s cubic-bezier(.3,.7,.4,1)}
+.mon.sway .whole{animation:sway .5s ease-in-out}
+.mon.spin .whole{animation:spin .55s ease-in-out}
+.mon.party .whole{animation:party .6s ease-in-out infinite}
+.mon.party .arm.l{animation:wave .3s ease-in-out infinite alternate}
+.mon.party .arm.r{animation:wave .3s ease-in-out infinite alternate-reverse}
+@keyframes breathe{50%{transform:scale(1.02,.97)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
+@keyframes strikeL{50%{transform:rotate(28deg)}}
+@keyframes strikeR{50%{transform:rotate(-28deg)}}
+@keyframes hop2{0%{transform:scale(1.08,.9)}35%{transform:translateY(-16%) scale(.95,1.06)}70%{transform:translateY(0) scale(1.06,.93)}100%{transform:none}}
+@keyframes sway{30%{transform:rotate(-9deg) translateY(-4%)}70%{transform:rotate(9deg) translateY(-4%)}}
+@keyframes spin{50%{transform:translateY(-14%) rotate(180deg) scale(.95)}100%{transform:rotate(360deg)}}
+@keyframes party{25%{transform:translateY(-12%) rotate(-8deg)}50%{transform:none}75%{transform:translateY(-12%) rotate(8deg)}}
+@keyframes wave{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
+
+/* play area shared */
+.play{position:relative;min-height:0;touch-action:none}
+.play>div{height:100%}
+
+/* xylophone */
+.xylo{background:linear-gradient(#b9793f,#94592a);border-radius:26px;padding:14px 16px;box-sizing:border-box;display:flex;align-items:center;gap:1.2%;
+  box-shadow:0 6px 0 rgba(0,0,0,.15),inset 0 3px 0 rgba(255,255,255,.2)}
+.lam{flex:1;height:calc(100% - var(--i)*3.2%);border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 80%,#000) 0,var(--c) 18%,color-mix(in srgb,var(--c) 75%,#fff) 50%,var(--c) 82%,color-mix(in srgb,var(--c) 80%,#000) 100%);
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 0 6%;box-sizing:border-box;
+  box-shadow:0 5px 0 rgba(0,0,0,.25);transition:transform .08s,filter .1s}
+.lam::before,.lam::after{content:"";width:9px;height:9px;border-radius:50%;background:#d9d9d9;box-shadow:inset 0 -2px 0 #888}
+.lam::after{order:2}
+.lam .nm{order:1;color:#fff;font-weight:800;font-size:clamp(14px,2vw,22px);text-shadow:0 1px 0 rgba(0,0,0,.3);margin-top:auto;margin-bottom:6px}
+.lam.down{transform:translateY(4px);filter:brightness(1.25);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.lam.target{animation:glowBar 1s ease-in-out infinite}
+@keyframes glowBar{50%{box-shadow:0 0 0 6px #fff,0 0 22px 8px var(--c),0 5px 0 rgba(0,0,0,.25)}}
+
+/* drums */
+.drums{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px}
+.cell{container-type:size;display:grid;place-items:center;min-height:0}
+.pad{width:calc(var(--s) * min(100cqw,100cqh));aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;
+  background:radial-gradient(circle at 45% 40%,#fffdf7 0,#efe8da 62%,#d9cfbb 70%);border:clamp(8px,2.6cqh,16px) solid var(--c);box-sizing:border-box;
+  box-shadow:0 7px 0 color-mix(in srgb,var(--c) 60%,#000),inset 0 -6px 0 rgba(0,0,0,.06);transition:transform .07s}
+.pad.cym{background:radial-gradient(circle at 50% 50%,var(--c) 0 13%,#f7d774 14%,#e3b23c 45%,#f2cf63 60%,#c9952a 100%);border:4px solid #b9852a;
+  box-shadow:0 6px 0 #8f6620}
+.pad .pn{font-weight:800;font-size:clamp(13px,5cqh,22px);color:var(--ink);opacity:.75;position:absolute;bottom:14%}
+.pad.cym .pn{color:#5b3d0c;bottom:8%}
+.pad.down{transform:scale(.93);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.pad.cym.down{transform:scale(.93) rotate(6deg)}
+.pad.target{animation:glowPad .9s ease-in-out infinite}
+@keyframes glowPad{50%{box-shadow:0 0 0 8px #fff,0 0 30px 14px var(--c),0 7px 0 color-mix(in srgb,var(--c) 60%,#000)}}
+
+/* guitar */
+.guit{display:grid;grid-template-columns:minmax(150px,32%) 1fr;gap:12px}
+.chords{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px}
+.chord{border-radius:22px;background:var(--c);color:#fff;font-size:clamp(22px,3.4vw,38px);font-weight:800;box-shadow:0 6px 0 color-mix(in srgb,var(--c) 60%,#000);
+  text-shadow:0 2px 0 rgba(0,0,0,.25);transition:transform .07s}
+.chord.sel{outline:5px solid var(--ink);outline-offset:-5px}
+.chord.down{transform:translateY(4px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.chord.target{animation:glowPad .9s ease-in-out infinite}
+.body{position:relative;border-radius:40px 90px 90px 40px;background:radial-gradient(ellipse at 40% 50%,#f1b56b,#d08a3e 70%,#a9672a);box-shadow:0 6px 0 rgba(0,0,0,.18),inset 0 0 0 6px #7a4a1d;overflow:hidden}
+.body .hole{position:absolute;left:38%;top:50%;width:min(44%,62cqh);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:#3a2210;box-shadow:0 0 0 8px #e9cfa3,0 0 0 12px #7a4a1d}
+.body{container-type:size}
+.body .bridge{position:absolute;right:9%;top:12%;bottom:12%;width:16px;background:#5a3517;border-radius:6px}
+.str{position:absolute;left:0;right:8%;height:var(--w);transform:translateY(-50%);background:linear-gradient(#fff6dd,#b79f6e);border-radius:2px;box-shadow:0 2px 2px rgba(0,0,0,.35)}
+.str.ring{animation:ring .35s linear}
+@keyframes ring{0%,100%{transform:translateY(-50%)}20%{transform:translateY(calc(-50% - 3px))}40%{transform:translateY(calc(-50% + 3px))}60%{transform:translateY(calc(-50% - 2px))}80%{transform:translateY(calc(-50% + 1px))}}
+.body .tip{position:absolute;right:12%;bottom:6%;font-weight:800;font-size:18px;color:#5a3517;opacity:.7}
+
+/* instrument menu */
+.imenu{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;overflow:auto;padding:4px 2px 20px;align-content:start}
+.icard{background:var(--panel);border-radius:28px;padding:14px 10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 5px 0 rgba(0,0,0,.08)}
+.icard.sel{box-shadow:0 0 0 5px var(--accent)}
+.icard .pic{height:150px;display:flex;align-items:flex-end;justify-content:center;font-size:110px;line-height:1}
+.icard .pic .mon{height:150px}
+.icard .t{font-size:26px;font-weight:800}
+.icard .lg{font-size:16px;font-weight:700;color:var(--muted)}
+
+@media (max-width:600px){.instsw .arr{display:none}}
+@media (max-height:520px){
+  #app.alt{grid-template-rows:auto minmax(90px,1fr) minmax(0,54%)}
+  .instsw .arr{width:30px;height:44px;font-size:16px;border-radius:14px}
+  .instsw .inst{font-size:24px}
+  .stage{border-radius:16px}
+  .stage{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:0}
+  .track{grid-column:2;grid-row:1;height:auto;align-self:center;min-height:62px}.track.empty{display:none}
+  .monsters{grid-column:1;grid-row:1;padding:6px 2% 4px}
+  .track.empty+.monsters{grid-column:1/-1}
+  .bub{width:56px;padding-top:5px;gap:2px}.bub .dot{width:34px;height:34px;font-size:13px}.bub .ly{font-size:13px}.bub.cur .ly{font-size:15px}
+  .xylo{padding:8px 10px;border-radius:16px}
+  .lam{border-radius:9px}.lam::before,.lam::after{width:6px;height:6px}.lam .nm{font-size:12px;margin-bottom:2px}
+  .chord{border-radius:14px;font-size:20px}
+  .icard .pic,.icard .pic .mon{height:100px}.icard .pic{font-size:76px}
+}
